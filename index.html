@@ -277,7 +277,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     catch(e){ say('저장에 실패했어요. 바로 "엑셀로 저장"을 눌러 백업해 주세요.'); return false; }
   }
   /* ---------- 인터넷 저장 ---------- */
-  var syncState = 'idle', lastOk = 0, flushing = false, pulling = false;
+  var syncState = 'idle', lastOk = 0, flushing = false, pulling = false, loaded = false;
   var adminData = null, admSide = '전체';
 
   function call(body){
@@ -324,10 +324,11 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
       state.entries = normTime(j.entries).sort(function(a,b){ return a.no - b.no; });
       var max = state.entries.reduce(function(m, x){ return Math.max(m, x.no); }, 0);
       state.nextNo = max + 1;
-      save();
+      loaded = true; save();
       if (!editingId) render();
     }).catch(function(err){
       syncState = (err && err.message === 'pin') ? 'pin' : 'err';
+      loaded = true;   // 인터넷이 안 돼도 이 기기에서 계속 기록할 수 있게
     }).then(function(){ pulling = false; paintSync(); });
   }
 
@@ -348,7 +349,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     else if (n) { cls = 'wait'; txt = n + '건 저장하는 중…'; }
     else if (syncState === 'err') { cls = 'err'; txt = '인터넷 연결이 안 돼요 · 연결되면 자동으로 다시 불러와요'; }
     else if (lastOk) { cls = 'ok'; txt = (state.side === ADMIN ? '최신 내용 · ' : '저장 완료 · ') + hm(lastOk); }
-    else txt = '연결 확인 중…';
+    else txt = '기록 불러오는 중…';
     $('sync').className = 'sync ' + cls;
     $('syncText').textContent = txt;
   }
@@ -450,6 +451,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   $('form').addEventListener('submit', function(e){
     e.preventDefault();
     var name = $('fName').value.trim();
+    if (!loaded && !state.entries.length) { say('기록을 불러오는 중이에요.\n맨 위 점이 초록색이 되면 다시 눌러주세요.'); return; }
     if (!form.amount || form.amount <= 0) { say('금액을 골라주세요.'); return; }
     if (!name) {
       ask('이름이 비어 있어요.\n"이름 없음"으로 기록할까요?', '이름 없음으로 기록').then(function(ok){
@@ -764,17 +766,10 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     b.onclick = function(){ enter(b.dataset.side, b); };
   });
   function enter(pickSide, btn){
-    var pin = KEYS[pickSide], old = btn.textContent;
-    btn.textContent = '들어가는 중…'; btn.disabled = true;
-    var req = pickSide === ADMIN ? { op: 'all', pin: pin } : { op: 'list', side: pickSide, pin: pin };
-    call(req).then(function(j){
-      if (!j.ok) throw new Error(j.error);
-      state.pin = pin; state.side = pickSide; state.entries = []; state.nextNo = 1;
-      adminData = null; syncState = 'ok';
-      save(); $('sideDlg').close(); if (editingId) endEdit(); render(); pull();
-    }).catch(function(){
-      say('인터넷 연결이 안 돼요. 연결을 확인하고 다시 눌러주세요.');
-    }).then(function(){ btn.textContent = old; btn.disabled = false; });
+    // 바로 화면을 열고, 기록은 뒤에서 불러옴
+    state.pin = KEYS[pickSide]; state.side = pickSide; state.entries = []; state.nextNo = 1;
+    adminData = null; loaded = false; syncState = 'idle'; lastOk = 0;
+    save(); $('sideDlg').close(); if (editingId) endEdit(); render(); paintSync(); pull();
   }
   $('sideDlg').addEventListener('cancel', function(e){ e.preventDefault(); });
 
