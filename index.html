@@ -214,6 +214,14 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     · 맨 위 점이 <b>초록색</b>이면 저장 완료예요.</div>
 </dialog>
 
+<dialog id="askDlg">
+  <p id="askMsg" style="white-space:pre-line;font-size:17px;margin:4px 0 18px"></p>
+  <div style="display:flex;gap:8px">
+    <button class="btn-sub" type="button" id="askNo">취소</button>
+    <button class="btn-main" type="button" id="askYes" style="margin-top:0;flex:1;padding:12px;font-size:17px">확인</button>
+  </div>
+</dialog>
+
 <dialog id="sumDlg">
   <h2 id="sumTitle">정산</h2>
   <div class="sum" id="sumBody"></div>
@@ -236,6 +244,24 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
 
   function $(id){ return document.getElementById(id); }
 
+  // 브라우저 기본 확인 창(confirm/alert)은 일부 앱 안 브라우저에서 안 떠서, 화면 안에 직접 띄움
+  var askDone = null;
+  function ask(msg, yes, no){
+    return new Promise(function(res){
+      $('askMsg').textContent = msg;
+      $('askYes').textContent = yes || '확인';
+      $('askNo').textContent = no || '취소';
+      $('askNo').hidden = no === false;
+      askDone = res;
+      $('askDlg').showModal();
+    });
+  }
+  function say(msg){ return ask(msg, '확인', false); }
+  function closeAsk(v){ $('askDlg').close(); var f = askDone; askDone = null; if (f) f(v); }
+  $('askYes').onclick = function(){ closeAsk(true); };
+  $('askNo').onclick = function(){ closeAsk(false); };
+  $('askDlg').addEventListener('cancel', function(e){ e.preventDefault(); closeAsk(false); });
+
   function load(){
     try {
       var raw = localStorage.getItem(KEY);
@@ -248,7 +274,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   }
   function save(){
     try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
-    catch(e){ alert('저장에 실패했어요. 바로 "엑셀로 저장"을 눌러 백업해 주세요.'); return false; }
+    catch(e){ say('저장에 실패했어요. 바로 "엑셀로 저장"을 눌러 백업해 주세요.'); return false; }
   }
   /* ---------- 인터넷 저장 ---------- */
   var syncState = 'idle', lastOk = 0, flushing = false, pulling = false;
@@ -424,11 +450,17 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   $('form').addEventListener('submit', function(e){
     e.preventDefault();
     var name = $('fName').value.trim();
+    if (!form.amount || form.amount <= 0) { say('금액을 골라주세요.'); return; }
     if (!name) {
-      if (!confirm('이름이 비어 있어요. "이름 없음"으로 기록할까요?')) { $('fName').focus(); return; }
-      name = '(이름 없음)';
+      ask('이름이 비어 있어요.\n"이름 없음"으로 기록할까요?', '이름 없음으로 기록').then(function(ok){
+        if (ok) saveEntry('(이름 없음)'); else $('fName').focus();
+      });
+      return;
     }
-    if (!form.amount || form.amount <= 0) { alert('금액을 골라주세요.'); return; }
+    saveEntry(name);
+  });
+
+  function saveEntry(name){
 
     var data = {
       name: name, amount: form.amount, rel: form.rel,
@@ -447,16 +479,22 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
 
     var dup = state.entries.filter(function(x){ return x.name === name; });
     if (dup.length && name !== '(이름 없음)') {
-      if (!confirm('"' + name + '" 이름이 이미 ' + dup.map(function(d){return d.no + '번';}).join(', ') + '에 있어요.\n동명이인이거나 따로 낸 봉투면 [확인]을 눌러주세요.')) return;
+      ask('"' + name + '" 이름이 이미 ' + dup.map(function(d){return d.no + '번';}).join(', ') + '에 있어요.\n동명이인이거나 따로 낸 봉투인가요?', '네, 따로 기록').then(function(ok){
+        if (ok) addEntry(data);
+      });
+      return;
     }
+    addEntry(data);
+  }
 
+  function addEntry(data){
     var entry = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), no: state.nextNo++, t: Date.now() }, data);
     state.entries.push(entry);
     save(); render();
     showToast(entry.no, entry.name + ' · ' + man(entry.amount));
     clearForm();
     enqueue('upsert', entry);
-  });
+  }
 
   function clearForm(){
     $('fName').value = ''; $('fAmt').value = ''; $('fRel').value = ''; $('fMemo').value = '';
@@ -504,8 +542,12 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   $('delBtn').onclick = function(){
     var en = state.entries.find(function(x){ return x.id === editingId; });
     if (!en) return;
-    if (!confirm(en.no + '번 ' + en.name + ' (' + man(en.amount) + ') 기록을 삭제할까요?')) return;
     var delId = editingId;
+    ask(en.no + '번 ' + en.name + ' (' + man(en.amount) + ')\n이 기록을 삭제할까요?', '삭제').then(function(ok){
+      if (ok) removeEntry(delId);
+    });
+  };
+  function removeEntry(delId){
     state.entries = state.entries.filter(function(x){ return x.id !== delId; });
     save(); render(); endEdit();
     enqueue('delete', { id: delId });
@@ -587,7 +629,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
 
   /* ---------- 엑셀(CSV) 저장 ---------- */
   $('exportBtn').onclick = function(){
-    if (!state.entries.length) { alert('아직 기록이 없어요.'); return; }
+    if (!state.entries.length) { say('아직 기록이 없어요.'); return; }
     function cell(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     var lines = [['번호','측','이름','금액(원)','관계/소속','대인','소인','유아','식권 합계','메모','받은 시각'].join(',')];
     var total = 0, tickets = 0, ta = 0, tc = 0, ti = 0;
@@ -670,8 +712,8 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   $('admSearch').addEventListener('input', renderAdminList);
 
   $('admExcel').onclick = function(){
-    if (!adminData) { alert('아직 불러오는 중이에요. 잠시 후 다시 눌러주세요.'); return; }
-    if (typeof XLSX === 'undefined') { alert('엑셀 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
+    if (!adminData) { say('아직 불러오는 중이에요. 잠시 후 다시 눌러주세요.'); return; }
+    if (typeof XLSX === 'undefined') { say('엑셀 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
     var HEAD = ['번호', '측', '이름', '금액(원)', '관계/소속', '대인', '소인', '유아', '식권 합계', '메모', '받은 시각'];
     var WIDTH = [6, 8, 14, 12, 18, 6, 6, 6, 9, 26, 12].map(function(w){ return { wch: w }; });
     function rowOf(x){ normTk(x); return [x.no, x.side, x.name, x.amount, x.rel, x.adult, x.child, x.infant, x.tickets, x.memo, x.timeText || '']; }
@@ -731,17 +773,19 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
       adminData = null; syncState = 'ok';
       save(); $('sideDlg').close(); if (editingId) endEdit(); render(); pull();
     }).catch(function(){
-      alert('인터넷 연결이 안 돼요. 연결을 확인하고 다시 눌러주세요.');
+      say('인터넷 연결이 안 돼요. 연결을 확인하고 다시 눌러주세요.');
     }).then(function(){ btn.textContent = old; btn.disabled = false; });
   }
   $('sideDlg').addEventListener('cancel', function(e){ e.preventDefault(); });
 
   $('refreshBtn').onclick = function(){ flush().then(pull); };
   $('logout').onclick = function(){
-    if (state.queue.length) { alert('아직 저장 못 한 기록이 ' + state.queue.length + '건 있어요.\n인터넷 연결 후 맨 위 점이 초록색이 되면 다시 눌러주세요.'); return; }
-    if (!confirm('처음 화면으로 나갈까요?\n(기록은 인터넷에 그대로 남아 있어서, 다시 들어가면 보여요)')) return;
-    try { localStorage.removeItem(KEY); } catch(e){}
-    location.reload();
+    if (state.queue.length) { say('아직 저장 못 한 기록이 ' + state.queue.length + '건 있어요.\n인터넷 연결 후 맨 위 점이 초록색이 되면 다시 눌러주세요.'); return; }
+    ask('처음 화면으로 나갈까요?\n(기록은 인터넷에 그대로 남아 있어서, 다시 들어가면 보여요)', '나가기').then(function(ok){
+      if (!ok) return;
+      try { localStorage.removeItem(KEY); } catch(e){}
+      location.reload();
+    });
   };
 
   render(); paintSync();
