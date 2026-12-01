@@ -819,8 +819,8 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     });
   };
 
+  if (state.side === ADMIN) { state.side = ''; state.pin = ''; save(); }   // 예전 관리자 접속은 처음 화면으로
   render(); paintSync();
-  if (state.side === ADMIN) { state.side = ''; state.pin = ''; }   // 예전 관리자 접속은 처음 화면으로
   if (!state.side || !state.pin) openLogin();
   else flush().then(pull);
 })();
