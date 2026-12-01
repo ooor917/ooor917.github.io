@@ -296,9 +296,9 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     return call(req).then(function(j){
       if (!j.ok) throw new Error(j.error || 'fail');
       lastOk = Date.now(); syncState = 'ok';
-      if (isAdmin) { adminData = j.sides; render(); return; }
+      if (isAdmin) { SIDES.forEach(function(s){ normTime(j.sides[s]); }); adminData = j.sides; render(); return; }
       if (state.queue.length) return;            // 그 사이 새로 입력한 게 있으면 다음 번에
-      state.entries = j.entries.sort(function(a,b){ return a.no - b.no; });
+      state.entries = normTime(j.entries).sort(function(a,b){ return a.no - b.no; });
       var max = state.entries.reduce(function(m, x){ return Math.max(m, x.no); }, 0);
       state.nextNo = max + 1;
       save();
@@ -308,6 +308,14 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     }).then(function(){ pulling = false; paintSync(); });
   }
 
+  // 구글 시트가 시각을 날짜로 바꿔 돌려줄 때 '12/01 21:42' 모양으로 정리
+  function normTime(list){
+    (list || []).forEach(function(x){
+      var v = x.timeText;
+      if (v && v.length > 12) { var d = new Date(v); if (!isNaN(d)) x.timeText = (d.getMonth()+1) + '/' + String(d.getDate()).padStart(2,'0') + ' ' + hm(d); }
+    });
+    return list;
+  }
   function hm(t){ var d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2,'0'); }
   function paintSync(){
     var n = state.queue.length, cls = '', txt = '';
