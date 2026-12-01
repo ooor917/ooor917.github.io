@@ -97,6 +97,24 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
 .side-pick button.bride{color:var(--accent)}
 .note{font-size:13px;color:var(--sub);margin-top:10px}
 .warn{background:#fff6e5;border:1px solid #f0dcb0;color:#7a5a1a;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:14px}
+.sync{max-width:560px;margin:8px auto 0;font-size:13px;display:flex;align-items:center;gap:6px;opacity:.95}
+.sync i{width:9px;height:9px;border-radius:50%;background:#cfd6df;flex:none}
+.sync.ok i{background:#8fd6a8}
+.sync.wait i{background:#ffc66b}
+.sync.err{background:#b2453a;margin-left:-16px;margin-right:-16px;padding:6px 16px;max-width:none}
+.sync.err i{background:#fff}
+.pin-inp{text-align:center;letter-spacing:8px;font-size:24px;margin-top:14px}
+.side-pick{grid-template-columns:1fr 1fr}
+.side-pick button.admin{grid-column:1/-1;padding:12px;font-size:16px;color:var(--ink)}
+.side-pick button.on{border-width:3px}
+.side-pick button.groom.on{border-color:var(--blue-d);background:var(--blue-l)}
+.side-pick button.bride.on{border-color:var(--accent);background:#fbeae6}
+.side-pick button.admin.on{border-color:var(--ink);background:#eee}
+.adm-h{font-family:"Gowun Batang",serif;font-size:18px;margin:0 0 10px}
+.seg{display:flex;gap:6px;margin:16px 0 8px}
+.seg .chip{flex:1;text-align:center;padding:8px 6px;font-size:15px}
+.entry.static{cursor:default}
+.side-tag{font-size:12px;font-weight:700;margin-right:5px}
 .foot{text-align:center;margin-top:26px}
 .foot button{border:0;background:none;color:var(--sub);font-size:13px;text-decoration:underline;padding:6px}
 </style>
@@ -113,9 +131,23 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     <div class="stat"><b id="sTotal">0원</b><span>총액</span></div>
     <div class="stat"><b id="sTickets">0</b><span>식권</span></div>
   </div>
+  <div class="sync" id="sync"><i></i><span id="syncText">연결 확인 중…</span></div>
 </header>
 
 <main class="wrap">
+  <section id="adminView" hidden>
+    <div class="card">
+      <h2 class="adm-h">한눈에 보기</h2>
+      <div class="sum" id="admSum"></div>
+      <button class="btn-main" type="button" id="admExcel">정리된 엑셀 다운로드</button>
+      <p class="note">요약 · 신랑측 · 신부측 · 전체 시트가 들어 있는 엑셀 파일이에요.</p>
+    </div>
+    <div class="seg" id="admSeg"></div>
+    <input class="inp search" id="admSearch" type="search" placeholder="이름·관계·메모로 찾기">
+    <div id="admList"></div>
+  </section>
+
+  <section id="staffView">
   <form class="card" id="form" autocomplete="off">
     <div class="edit-banner" id="editBanner">수정 중</div>
 
@@ -162,24 +194,28 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   </div>
   <input class="inp search" id="search" type="search" placeholder="이름·관계·메모로 찾기">
   <div id="list"></div>
+  </section>
 
   <div class="foot">
-    <button type="button" id="resetAll">이 측 기록 전체 지우기</button>
+    <button type="button" id="refreshBtn">새로고침</button> ·
+    <button type="button" id="logout">로그아웃</button>
   </div>
 </main>
 
 <div class="toast" id="toast"><small>봉투에 적어주세요</small><big id="toastNo">1번</big><small id="toastSub"></small></div>
 
 <dialog id="sideDlg">
-  <h2>어느 쪽 축의대인가요?</h2>
+  <h2>로그인</h2>
   <div class="side-pick">
     <button type="button" class="groom" data-side="신랑측">신랑측</button>
     <button type="button" class="bride" data-side="신부측">신부측</button>
+    <button type="button" class="admin" data-side="관리자">관리자</button>
   </div>
-  <div class="warn">이 기록은 <b>지금 이 폰(기기) 안에만</b> 저장돼요.<br>
-    · 시크릿 모드(사생활 보호 모드)에서는 쓰지 마세요.<br>
-    · 다른 폰에서 열면 기록이 보이지 않아요.<br>
-    · 중간중간, 그리고 끝나면 꼭 <b>엑셀로 저장</b>을 눌러주세요.</div>
+  <input class="inp pin-inp" id="pinInp" type="password" inputmode="numeric" maxlength="12" placeholder="비밀번호" autocomplete="off">
+  <button class="btn-main" type="button" id="loginBtn">들어가기</button>
+  <div class="warn">기록은 <b>인터넷에 자동 저장</b>돼요. 다른 기기에서 같은 측으로 로그인해도 그대로 보여요.<br>
+    · 인터넷이 잠깐 끊겨도 이 기기에 먼저 저장했다가 연결되면 자동으로 올려요.<br>
+    · 맨 위 점이 <b>초록색</b>이면 저장 완료예요.</div>
 </dialog>
 
 <dialog id="sumDlg">
@@ -188,9 +224,12 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   <button class="btn-sub dlg-close" type="button" onclick="this.closest('dialog').close()">닫기</button>
 </dialog>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 (function(){
-  var KEY = 'gift-ledger-v1';
+  var KEY = 'gift-ledger-v2';
+  var API = 'https://script.google.com/macros/s/AKfycbyhMcRXMX1zC4r6POFlf9aNve1rmpkFncrjdqW7_Q2xdizIOvvtlnWTUOG0GTcZ3ykAJQ/exec';
+  var ADMIN = '관리자';
   var AMOUNTS = [5, 10, 15, 20, 30, 50, 100];   // 만원
   var RELS = ['친척', '친구', '회사', '부모님 지인', '기타'];
 
@@ -205,26 +244,87 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
       var raw = localStorage.getItem(KEY);
       if (raw) {
         var s = JSON.parse(raw);
-        if (s && Array.isArray(s.entries)) {
-          if (!s.books) s.books = {};           // 예전 기록은 그때 고른 측의 장부로 옮김
-          if (s.side && !s.books[s.side]) s.books[s.side] = { entries: s.entries, nextNo: s.nextNo };
-          return s;
-        }
+        if (s && Array.isArray(s.entries)) { if (!Array.isArray(s.queue)) s.queue = []; return s; }
       }
     } catch(e){}
-    return { side: '', entries: [], nextNo: 1, books: {} };
-  }
-  // 신랑측·신부측 장부를 따로 보관: 측을 바꾸면 그 측 장부로 바뀜
-  function switchSide(side){
-    if (state.side) state.books[state.side] = { entries: state.entries, nextNo: state.nextNo };
-    var b = state.books[side] || { entries: [], nextNo: 1 };
-    state.side = side; state.entries = b.entries; state.nextNo = b.nextNo;
+    return { side: '', pin: '', entries: [], nextNo: 1, queue: [] };
   }
   function save(){
-    if (state.side) state.books[state.side] = { entries: state.entries, nextNo: state.nextNo };
     try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
     catch(e){ alert('저장에 실패했어요. 바로 "엑셀로 저장"을 눌러 백업해 주세요.'); return false; }
   }
+  /* ---------- 인터넷 저장 ---------- */
+  var syncState = 'idle', lastOk = 0, flushing = false, pulling = false;
+  var adminData = null, admSide = '전체';
+
+  function call(body){
+    return fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); });
+  }
+
+  function enqueue(op, entry){
+    state.queue.push({ op: op, side: state.side, pin: state.pin, entry: entry });
+    save(); flush();
+  }
+
+  function flush(){
+    if (flushing) return Promise.resolve();
+    if (!state.queue.length) { paintSync(); return Promise.resolve(); }
+    flushing = true; paintSync();
+    var batch = state.queue.slice();
+    return call({ ops: batch }).then(function(j){
+      if (!j.ok) throw new Error(j.error || 'fail');
+      state.queue = state.queue.slice(batch.length);
+      save(); lastOk = Date.now(); syncState = 'ok';
+    }).catch(function(err){
+      syncState = (err && err.message === 'pin') ? 'pin' : 'err';
+    }).then(function(){
+      flushing = false; paintSync();
+      if (syncState === 'ok' && state.queue.length) return flush();
+    });
+  }
+
+  function pull(){
+    if (!state.side || !state.pin || pulling) return Promise.resolve();
+    if (state.queue.length) return flush().then(function(){ if (!state.queue.length) return pull(); });
+    pulling = true;
+    var isAdmin = state.side === ADMIN;
+    var req = isAdmin ? { op: 'all', pin: state.pin } : { op: 'list', side: state.side, pin: state.pin };
+    return call(req).then(function(j){
+      if (!j.ok) throw new Error(j.error || 'fail');
+      lastOk = Date.now(); syncState = 'ok';
+      if (isAdmin) { adminData = j.sides; render(); return; }
+      if (state.queue.length) return;            // 그 사이 새로 입력한 게 있으면 다음 번에
+      state.entries = j.entries.sort(function(a,b){ return a.no - b.no; });
+      var max = state.entries.reduce(function(m, x){ return Math.max(m, x.no); }, 0);
+      state.nextNo = max + 1;
+      save();
+      if (!editingId) render();
+    }).catch(function(err){
+      syncState = (err && err.message === 'pin') ? 'pin' : 'err';
+    }).then(function(){ pulling = false; paintSync(); });
+  }
+
+  function hm(t){ var d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2,'0'); }
+  function paintSync(){
+    var n = state.queue.length, cls = '', txt = '';
+    if (syncState === 'pin') { cls = 'err'; txt = '비밀번호가 바뀌었어요. 로그아웃 후 다시 로그인해 주세요.'; }
+    else if (n && syncState === 'err') { cls = 'err'; txt = n + '건 아직 못 올렸어요 · 인터넷 연결을 확인해 주세요 (자동으로 다시 시도해요)'; }
+    else if (n) { cls = 'wait'; txt = n + '건 저장하는 중…'; }
+    else if (syncState === 'err') { cls = 'err'; txt = '인터넷 연결이 안 돼요 · 연결되면 자동으로 다시 불러와요'; }
+    else if (lastOk) { cls = 'ok'; txt = (state.side === ADMIN ? '최신 내용 · ' : '저장 완료 · ') + hm(lastOk); }
+    else txt = '연결 확인 중…';
+    $('sync').className = 'sync ' + cls;
+    $('syncText').textContent = txt;
+  }
+
+  setInterval(function(){ state.queue.length ? flush() : pull(); }, 20000);
+  window.addEventListener('online', function(){ flush().then(pull); });
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) flush().then(pull); });
+
   // 브라우저가 기록을 함부로 지우지 않도록 요청
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
 
@@ -311,6 +411,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
       var en = state.entries.find(function(x){ return x.id === editingId; });
       if (en) Object.assign(en, data, { edited: Date.now() });
       save(); render(); showToast(en.no, '수정했어요');
+      enqueue('upsert', en);
       endEdit();
       return;
     }
@@ -325,6 +426,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     save(); render();
     showToast(entry.no, entry.name + ' · ' + man(entry.amount));
     clearForm();
+    enqueue('upsert', entry);
   });
 
   function clearForm(){
@@ -373,21 +475,28 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     var en = state.entries.find(function(x){ return x.id === editingId; });
     if (!en) return;
     if (!confirm(en.no + '번 ' + en.name + ' (' + man(en.amount) + ') 기록을 삭제할까요?')) return;
-    state.entries = state.entries.filter(function(x){ return x.id !== editingId; });
+    var delId = editingId;
+    state.entries = state.entries.filter(function(x){ return x.id !== delId; });
     save(); render(); endEdit();
+    enqueue('delete', { id: delId });
   };
 
   /* ---------- 목록 ---------- */
   $('search').addEventListener('input', renderList);
 
   function render(){
+    var isAdmin = state.side === ADMIN;
+    $('adminView').hidden = !isAdmin;
+    $('staffView').hidden = isAdmin;
+    var src = isAdmin ? allRows() : state.entries;
     var total = 0, tickets = 0;
-    state.entries.forEach(function(x){ total += x.amount; tickets += x.tickets; });
-    $('sCount').textContent = state.entries.length;
+    src.forEach(function(x){ total += x.amount; tickets += x.tickets; });
+    $('sCount').textContent = src.length;
     $('sTotal').textContent = shortWon(total);
     $('sTickets').textContent = tickets;
-    $('sideBadge').textContent = (state.side || '측 선택') + ' ▾';
+    $('sideBadge').textContent = (state.side || '로그인') + ' ▾';
     document.title = '축의대 장부' + (state.side ? ' · ' + state.side : '');
+    if (isAdmin) { renderAdmin(); return; }
     renderList();
   }
 
@@ -452,8 +561,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     var total = 0, tickets = 0;
     state.entries.forEach(function(x){
       total += x.amount; tickets += x.tickets;
-      var d = new Date(x.t);
-      var time = d.getHours() + ':' + String(d.getMinutes()).padStart(2,'0');
+      var time = x.t ? hm(x.t) : (x.timeText || '');
       lines.push([x.no, state.side, x.name, x.amount, x.rel, x.tickets, x.memo, time].map(cell).join(','));
     });
     lines.push(['', '', '합계 (' + state.entries.length + '개)', total, '', tickets, '', ''].map(cell).join(','));
@@ -464,7 +572,8 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     var file;
     try { file = new File([blob], fname, { type: 'text/csv' }); } catch(e){}
     // 휴대폰이면 공유창(카톡 나에게 보내기 등)으로, 아니면 바로 다운로드
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    var isPhone = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    if (isPhone && file && navigator.canShare && navigator.canShare({ files: [file] })) {
       navigator.share({ files: [file], title: fname }).catch(function(err){
         if (err && err.name !== 'AbortError') download(blob, fname);
       });
@@ -477,25 +586,142 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
   }
 
-  /* ---------- 측 선택 / 초기화 ---------- */
-  $('sideBadge').onclick = function(){ $('sideDlg').showModal(); };
-  [].forEach.call(document.querySelectorAll('#sideDlg [data-side]'), function(b){
-    b.onclick = function(){
-      if (editingId) endEdit();
-      switchSide(b.dataset.side); save(); $('search').value = ''; render(); $('sideDlg').close();
-    };
+  /* ---------- 관리자 화면 ---------- */
+  var SIDES = ['신랑측', '신부측'];
+  function allRows(){
+    var out = [];
+    if (!adminData) return out;
+    SIDES.forEach(function(s){
+      (adminData[s] || []).forEach(function(x){ out.push(Object.assign({ side: s }, x)); });
+    });
+    return out;
+  }
+  function sideStats(rows){
+    var o = { n: rows.length, sum: 0, t: 0 };
+    rows.forEach(function(x){ o.sum += x.amount; o.t += x.tickets; });
+    return o;
+  }
+  function renderAdmin(){
+    if (!adminData) { $('admSum').innerHTML = '<div class="empty">불러오는 중…</div>'; $('admList').innerHTML = ''; return; }
+    var h = '<table class="sum"><tr><th></th><th>봉투</th><th>총액</th><th>식권</th></tr>', all = { n: 0, sum: 0, t: 0 };
+    SIDES.forEach(function(s){
+      var v = sideStats(adminData[s] || []); all.n += v.n; all.sum += v.sum; all.t += v.t;
+      h += '<tr><td>' + s + '</td><td>' + v.n + '개</td><td>' + won(v.sum) + '</td><td>' + v.t + '장</td></tr>';
+    });
+    h += '<tr class="total"><td>합계</td><td>' + all.n + '개</td><td>' + won(all.sum) + '</td><td>' + all.t + '장</td></tr></table>';
+    $('admSum').innerHTML = h;
+    $('admSeg').innerHTML = ['전체'].concat(SIDES).map(function(s){
+      return '<button type="button" class="chip' + (s === admSide ? ' on' : '') + '" data-s="' + s + '">' + s + '</button>';
+    }).join('');
+    renderAdminList();
+  }
+  function renderAdminList(){
+    var q = $('admSearch').value.trim().toLowerCase();
+    var rows = allRows().filter(function(x){
+      if (admSide !== '전체' && x.side !== admSide) return false;
+      return !q || (x.name + ' ' + x.rel + ' ' + x.memo).toLowerCase().indexOf(q) >= 0;
+    });
+    if (!rows.length) { $('admList').innerHTML = '<div class="empty">' + (q ? '찾는 이름이 없어요' : '아직 받은 봉투가 없어요') + '</div>'; return; }
+    $('admList').innerHTML = rows.map(function(x){
+      var color = x.side === '신부측' ? 'var(--accent)' : 'var(--blue-d)';
+      var meta = [x.rel, '식권 ' + x.tickets, x.memo].filter(Boolean).join(' · ');
+      return '<div class="entry static"><span class="no">' + x.no + '</span>' +
+        '<span><div class="nm"><span class="side-tag" style="color:' + color + '">' + x.side + '</span>' + esc(x.name) + '</div>' +
+        '<div class="meta">' + esc(meta) + '</div></span><span class="am">' + man(x.amount) + '</span></div>';
+    }).join('');
+  }
+  $('admSeg').addEventListener('click', function(e){
+    var b = e.target.closest('[data-s]'); if (!b) return;
+    admSide = b.dataset.s; renderAdmin();
   });
-  $('sideDlg').addEventListener('cancel', function(e){ if (!state.side) e.preventDefault(); });
+  $('admSearch').addEventListener('input', renderAdminList);
 
-  $('resetAll').onclick = function(){
-    if (!state.entries.length) { alert('지울 기록이 없어요.'); return; }
-    var t = prompt(state.side + ' 기록(' + state.entries.length + '건)이 사라지고 되돌릴 수 없어요.\n먼저 "엑셀로 저장"을 했는지 확인하세요.\n\n지우려면 "삭제"라고 입력하세요.');
-    if (t !== '삭제') return;
-    state.entries = []; state.nextNo = 1; save(); endEdit(); render();
+  $('admExcel').onclick = function(){
+    if (!adminData) { alert('아직 불러오는 중이에요. 잠시 후 다시 눌러주세요.'); return; }
+    if (typeof XLSX === 'undefined') { alert('엑셀 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
+    var HEAD = ['번호', '측', '이름', '금액(원)', '관계/소속', '식권', '메모', '받은 시각'];
+    var WIDTH = [6, 8, 14, 12, 18, 6, 26, 12].map(function(w){ return { wch: w }; });
+    function rowOf(x){ return [x.no, x.side, x.name, x.amount, x.rel, x.tickets, x.memo, x.timeText || '']; }
+    function money(ws, col){
+      var r = XLSX.utils.decode_range(ws['!ref']);
+      for (var i = 1; i <= r.e.r; i++) { var c = ws[XLSX.utils.encode_cell({ r: i, c: col })]; if (c && c.t === 'n') c.z = '#,##0'; }
+    }
+    function listSheet(rows){
+      var st = sideStats(rows);
+      var aoa = [HEAD].concat(rows.map(rowOf));
+      aoa.push(['', '', '합계 ' + st.n + '개', st.sum, '', st.t, '', '']);
+      var ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = WIDTH; money(ws, 3);
+      return ws;
+    }
+    var wb = XLSX.utils.book_new();
+    var sum = [['구분', '봉투 수', '총액(원)', '식권']], all = { n: 0, sum: 0, t: 0 };
+    SIDES.forEach(function(s){
+      var v = sideStats(adminData[s] || []); all.n += v.n; all.sum += v.sum; all.t += v.t;
+      sum.push([s, v.n, v.sum, v.t]);
+    });
+    sum.push(['합계', all.n, all.sum, all.t]);
+    sum.push([]);
+    sum.push(['금액별 봉투 수', '신랑측', '신부측', '합계']);
+    var amts = {};
+    allRows().forEach(function(x){ amts[x.amount] = amts[x.amount] || { '신랑측': 0, '신부측': 0 }; amts[x.amount][x.side]++; });
+    Object.keys(amts).map(Number).sort(function(a, b){ return a - b; }).forEach(function(a){
+      sum.push([man(a), amts[a]['신랑측'], amts[a]['신부측'], amts[a]['신랑측'] + amts[a]['신부측']]);
+    });
+    var ws0 = XLSX.utils.aoa_to_sheet(sum);
+    ws0['!cols'] = [{ wch: 16 }, { wch: 10 }, { wch: 14 }, { wch: 10 }];
+    ['C2', 'C3', 'C4'].forEach(function(k){ if (ws0[k]) ws0[k].z = '#,##0'; });
+    XLSX.utils.book_append_sheet(wb, ws0, '요약');
+    SIDES.forEach(function(s){
+      XLSX.utils.book_append_sheet(wb, listSheet(allRows().filter(function(x){ return x.side === s; })), s);
+    });
+    XLSX.utils.book_append_sheet(wb, listSheet(allRows()), '전체');
+    var now = new Date();
+    XLSX.writeFile(wb, '축의금_정리_' + (now.getMonth() + 1) + '월' + now.getDate() + '일.xlsx');
   };
 
-  render();
-  if (!state.side) $('sideDlg').showModal();
+  /* ---------- 로그인 / 로그아웃 ---------- */
+  var pickSide = '';
+  function paintPick(){
+    [].forEach.call(document.querySelectorAll('#sideDlg [data-side]'), function(b){
+      b.classList.toggle('on', b.dataset.side === pickSide);
+    });
+  }
+  function openLogin(){ pickSide = ''; $('pinInp').value = ''; paintPick(); $('sideDlg').showModal(); }
+  $('sideBadge').onclick = function(){ if (state.side) $('logout').click(); else openLogin(); };
+  [].forEach.call(document.querySelectorAll('#sideDlg [data-side]'), function(b){
+    b.onclick = function(){ pickSide = b.dataset.side; paintPick(); $('pinInp').focus(); };
+  });
+  $('pinInp').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('loginBtn').click(); });
+  $('loginBtn').onclick = function(){
+    var pin = $('pinInp').value.trim(), btn = this;
+    if (!pickSide) { alert('신랑측 · 신부측 · 관리자 중 하나를 먼저 골라주세요.'); return; }
+    if (!pin) { alert('비밀번호를 입력해 주세요.'); $('pinInp').focus(); return; }
+    btn.textContent = '확인 중…'; btn.disabled = true;
+    var req = pickSide === ADMIN ? { op: 'all', pin: pin } : { op: 'list', side: pickSide, pin: pin };
+    call(req).then(function(j){
+      if (!j.ok && j.error === 'pin') { alert(pickSide + ' 비밀번호가 틀렸어요.'); return; }
+      if (!j.ok) throw new Error(j.error);
+      state.pin = pin; state.side = pickSide; state.entries = []; state.nextNo = 1;
+      adminData = null; syncState = 'ok';
+      save(); $('sideDlg').close(); if (editingId) endEdit(); render(); pull();
+    }).catch(function(){
+      alert('인터넷 연결이 안 돼요. 연결을 확인하고 다시 눌러주세요.');
+    }).then(function(){ btn.textContent = '들어가기'; btn.disabled = false; });
+  };
+  $('sideDlg').addEventListener('cancel', function(e){ e.preventDefault(); });
+
+  $('refreshBtn').onclick = function(){ flush().then(pull); };
+  $('logout').onclick = function(){
+    if (state.queue.length) { alert('아직 저장 못 한 기록이 ' + state.queue.length + '건 있어요.\n인터넷 연결 후 맨 위 점이 초록색이 되면 다시 눌러주세요.'); return; }
+    if (!confirm('로그아웃할까요?\n(기록은 인터넷에 그대로 남아 있어서, 다시 로그인하면 보여요)')) return;
+    try { localStorage.removeItem(KEY); } catch(e){}
+    location.reload();
+  };
+
+  render(); paintSync();
+  if (!state.side || !state.pin) openLogin();
+  else flush().then(pull);
 })();
 </script>
 </body>
