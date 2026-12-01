@@ -164,7 +164,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   <div id="list"></div>
 
   <div class="foot">
-    <button type="button" id="resetAll">전체 기록 지우기</button>
+    <button type="button" id="resetAll">이 측 기록 전체 지우기</button>
   </div>
 </main>
 
@@ -203,11 +203,25 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   function load(){
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.entries)) return s; }
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && Array.isArray(s.entries)) {
+          if (!s.books) s.books = {};           // 예전 기록은 그때 고른 측의 장부로 옮김
+          if (s.side && !s.books[s.side]) s.books[s.side] = { entries: s.entries, nextNo: s.nextNo };
+          return s;
+        }
+      }
     } catch(e){}
-    return { side: '', entries: [], nextNo: 1 };
+    return { side: '', entries: [], nextNo: 1, books: {} };
+  }
+  // 신랑측·신부측 장부를 따로 보관: 측을 바꾸면 그 측 장부로 바뀜
+  function switchSide(side){
+    if (state.side) state.books[state.side] = { entries: state.entries, nextNo: state.nextNo };
+    var b = state.books[side] || { entries: [], nextNo: 1 };
+    state.side = side; state.entries = b.entries; state.nextNo = b.nextNo;
   }
   function save(){
+    if (state.side) state.books[state.side] = { entries: state.entries, nextNo: state.nextNo };
     try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
     catch(e){ alert('저장에 실패했어요. 바로 "엑셀로 저장"을 눌러 백업해 주세요.'); return false; }
   }
@@ -467,14 +481,15 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   $('sideBadge').onclick = function(){ $('sideDlg').showModal(); };
   [].forEach.call(document.querySelectorAll('#sideDlg [data-side]'), function(b){
     b.onclick = function(){
-      state.side = b.dataset.side; save(); render(); $('sideDlg').close();
+      if (editingId) endEdit();
+      switchSide(b.dataset.side); save(); $('search').value = ''; render(); $('sideDlg').close();
     };
   });
   $('sideDlg').addEventListener('cancel', function(e){ if (!state.side) e.preventDefault(); });
 
   $('resetAll').onclick = function(){
     if (!state.entries.length) { alert('지울 기록이 없어요.'); return; }
-    var t = prompt('모든 기록(' + state.entries.length + '건)이 사라지고 되돌릴 수 없어요.\n먼저 "엑셀로 저장"을 했는지 확인하세요.\n\n지우려면 "삭제"라고 입력하세요.');
+    var t = prompt(state.side + ' 기록(' + state.entries.length + '건)이 사라지고 되돌릴 수 없어요.\n먼저 "엑셀로 저장"을 했는지 확인하세요.\n\n지우려면 "삭제"라고 입력하세요.');
     if (t !== '삭제') return;
     state.entries = []; state.nextNo = 1; save(); endEdit(); render();
   };
