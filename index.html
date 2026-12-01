@@ -181,8 +181,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     </div>
   </form>
 
-  <div class="tools">
-    <button class="tool" type="button" id="openSum">정산 보기</button>
+  <div class="tools" style="grid-template-columns:1fr">
     <button class="tool primary" type="button" id="exportBtn">엑셀로 저장</button>
   </div>
 
@@ -192,6 +191,11 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   </div>
   <input class="inp search" id="search" type="search" placeholder="이름·관계·메모로 찾기">
   <div id="list"></div>
+
+  <div class="card" id="sideSum" style="margin-top:22px">
+    <h2 class="adm-h" id="sideSumTitle">한눈에 보기</h2>
+    <div class="sum" id="sideSumBody"></div>
+  </div>
   </section>
 
   <div class="foot">
@@ -207,7 +211,6 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   <div class="side-pick">
     <button type="button" class="groom" data-side="신랑측">신랑측</button>
     <button type="button" class="bride" data-side="신부측">신부측</button>
-    <button type="button" class="admin" data-side="관리자">관리자</button>
   </div>
   <div class="warn">기록은 <b>인터넷에 자동 저장</b>돼요. 다른 기기에서 같은 측으로 들어가도 그대로 보여요.<br>
     · 인터넷이 잠깐 끊겨도 이 기기에 먼저 저장했다가 연결되면 자동으로 올려요.<br>
@@ -571,6 +574,8 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     $('sideBadge').textContent = (state.side || '측 선택') + ' ▾';
     document.title = '축의대 장부' + (state.side ? ' · ' + state.side : '');
     if (isAdmin) { renderAdmin(); return; }
+    $('sideSumTitle').textContent = (state.side || '') + ' 한눈에 보기';
+    $('sideSumBody').innerHTML = summaryHTML(state.entries);
     renderList();
   }
 
@@ -601,8 +606,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   });
 
   /* ---------- 정산 ---------- */
-  $('openSum').onclick = function(){
-    var E = state.entries;
+  function summaryHTML(E){
     var total = 0, tickets = 0, byAmt = {}, byRel = {}, tks = { adult: 0, child: 0, infant: 0 };
     E.forEach(function(x){
       normTk(x); total += x.amount; tickets += x.tickets;
@@ -612,7 +616,9 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
       byRel[r] = byRel[r] || { n: 0, sum: 0 };
       byRel[r].n++; byRel[r].sum += x.amount;
     });
-    var h = '<h3>금액별 봉투 수 (현금 맞춰볼 때)</h3><table class="sum"><tr><th>금액</th><th>봉투</th><th>합계</th></tr>';
+    var h = '<table class="sum"><tr class="total"><td>받은 봉투</td><td>' + E.length + '개</td><td>' + won(total) + '</td></tr>' +
+      '<tr class="total"><td>나눠준 식권</td><td></td><td>' + tickets + '장</td></tr></table>';
+    h += '<h3>금액별 봉투 수 (현금 맞춰볼 때)</h3><table class="sum"><tr><th>금액</th><th>봉투</th><th>합계</th></tr>';
     Object.keys(byAmt).map(Number).sort(function(a,b){return a-b;}).forEach(function(a){
       h += '<tr><td>' + man(a) + '</td><td>' + byAmt[a] + '개</td><td>' + won(a * byAmt[a]) + '</td></tr>';
     });
@@ -624,12 +630,10 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     h += '</table><h3>식권</h3><table class="sum">' + TK.map(function(k){ return '<tr><td>' + k[1] + '</td><td></td><td>' + tks[k[0]] + '장</td></tr>'; }).join('') +
       '<tr class="total"><td>합계</td><td></td><td>' + tickets + '장</td></tr></table>';
     if (!E.length) h = '<div class="empty">아직 받은 봉투가 없어요</div>';
-    $('sumTitle').textContent = (state.side || '') + ' 정산';
-    $('sumBody').innerHTML = h;
-    $('sumDlg').showModal();
-  };
+    return h;
+  }
 
-  /* ---------- 엑셀(CSV) 저장 ---------- */
+  /* ---------- 엑셀 저장 ---------- */
   $('exportBtn').onclick = function(){
     if (!state.entries.length) { say('아직 기록이 없어요.'); return; }
     function cell(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
@@ -641,12 +645,44 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
       lines.push([x.no, state.side, x.name, x.amount, x.rel, x.adult, x.child, x.infant, x.tickets, x.memo, time].map(cell).join(','));
     });
     lines.push(['', '', '합계 (' + state.entries.length + '개)', total, '', ta, tc, ti, tickets, '', ''].map(cell).join(','));
-    var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     var now = new Date();
     var stamp = (now.getMonth()+1) + '월' + now.getDate() + '일_' + now.getHours() + '시' + String(now.getMinutes()).padStart(2,'0') + '분';
-    var fname = '축의금_' + (state.side || '장부') + '_' + stamp + '.csv';
+    var base = '축의금_' + (state.side || '장부') + '_' + stamp;
+    var blob, fname, type;
+    if (typeof XLSX !== 'undefined') {
+      // 정리된 엑셀: 명단 + 요약 시트
+      var aoa = [['번호','측','이름','금액(원)','관계/소속','대인','소인','유아','식권 합계','메모','받은 시각']];
+      state.entries.forEach(function(x){
+        aoa.push([x.no, state.side, x.name, x.amount, x.rel, x.adult, x.child, x.infant, x.tickets, x.memo, x.t ? hm(x.t) : (x.timeText || '')]);
+      });
+      aoa.push(['', '', '합계 ' + state.entries.length + '개', total, '', ta, tc, ti, tickets, '', '']);
+      var ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [6, 8, 14, 12, 18, 6, 6, 6, 9, 26, 12].map(function(w){ return { wch: w }; });
+      for (var r = 1; r < aoa.length; r++) { var c = ws[XLSX.utils.encode_cell({ r: r, c: 3 })]; if (c && c.t === 'n') c.z = '#,##0'; }
+      var amts = {}, rels = {};
+      state.entries.forEach(function(x){
+        amts[x.amount] = (amts[x.amount] || 0) + 1;
+        var k = x.rel || '(미입력)'; rels[k] = rels[k] || [0, 0]; rels[k][0]++; rels[k][1] += x.amount;
+      });
+      var sm = [[state.side + ' 요약', '', ''], ['받은 봉투', state.entries.length + '개', total], ['대인 식권', ta + '장', ''], ['소인 식권', tc + '장', ''], ['유아 식권', ti + '장', ''], ['식권 합계', tickets + '장', ''], [], ['금액별', '봉투 수', '합계(원)']];
+      Object.keys(amts).map(Number).sort(function(a, b){ return a - b; }).forEach(function(a){ sm.push([man(a), amts[a], a * amts[a]]); });
+      sm.push([]); sm.push(['관계별', '봉투 수', '합계(원)']);
+      Object.keys(rels).sort(function(a, b){ return rels[b][1] - rels[a][1]; }).forEach(function(k){ sm.push([k, rels[k][0], rels[k][1]]); });
+      var ws2 = XLSX.utils.aoa_to_sheet(sm);
+      ws2['!cols'] = [{ wch: 16 }, { wch: 10 }, { wch: 14 }];
+      for (var r2 = 1; r2 < sm.length; r2++) { var c2 = ws2[XLSX.utils.encode_cell({ r: r2, c: 2 })]; if (c2 && c2.t === 'n') c2.z = '#,##0'; }
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws2, '요약');
+      XLSX.utils.book_append_sheet(wb, ws, '명단');
+      var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      blob = new Blob([out], { type: type }); fname = base + '.xlsx';
+    } else {
+      type = 'text/csv';
+      blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }); fname = base + '.csv';
+    }
     var file;
-    try { file = new File([blob], fname, { type: 'text/csv' }); } catch(e){}
+    try { file = new File([blob], fname, { type: type }); } catch(e){}
     // 휴대폰이면 공유창(카톡 나에게 보내기 등)으로, 아니면 바로 다운로드
     var isPhone = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     if (isPhone && file && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -784,6 +820,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   };
 
   render(); paintSync();
+  if (state.side === ADMIN) { state.side = ''; state.pin = ''; }   // 예전 관리자 접속은 처음 화면으로
   if (!state.side || !state.pin) openLogin();
   else flush().then(pull);
 })();
