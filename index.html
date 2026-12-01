@@ -198,22 +198,20 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
 
   <div class="foot">
     <button type="button" id="refreshBtn">새로고침</button> ·
-    <button type="button" id="logout">로그아웃</button>
+    <button type="button" id="logout">처음 화면으로</button>
   </div>
 </main>
 
 <div class="toast" id="toast"><small>봉투에 적어주세요</small><big id="toastNo">1번</big><small id="toastSub"></small></div>
 
 <dialog id="sideDlg">
-  <h2>로그인</h2>
+  <h2>어느 쪽으로 들어갈까요?</h2>
   <div class="side-pick">
     <button type="button" class="groom" data-side="신랑측">신랑측</button>
     <button type="button" class="bride" data-side="신부측">신부측</button>
     <button type="button" class="admin" data-side="관리자">관리자</button>
   </div>
-  <input class="inp pin-inp" id="pinInp" type="password" inputmode="numeric" maxlength="12" placeholder="비밀번호" autocomplete="off">
-  <button class="btn-main" type="button" id="loginBtn">들어가기</button>
-  <div class="warn">기록은 <b>인터넷에 자동 저장</b>돼요. 다른 기기에서 같은 측으로 로그인해도 그대로 보여요.<br>
+  <div class="warn">기록은 <b>인터넷에 자동 저장</b>돼요. 다른 기기에서 같은 측으로 들어가도 그대로 보여요.<br>
     · 인터넷이 잠깐 끊겨도 이 기기에 먼저 저장했다가 연결되면 자동으로 올려요.<br>
     · 맨 위 점이 <b>초록색</b>이면 저장 완료예요.</div>
 </dialog>
@@ -319,7 +317,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   function hm(t){ var d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2,'0'); }
   function paintSync(){
     var n = state.queue.length, cls = '', txt = '';
-    if (syncState === 'pin') { cls = 'err'; txt = '비밀번호가 바뀌었어요. 로그아웃 후 다시 로그인해 주세요.'; }
+    if (syncState === 'pin') { cls = 'err'; txt = '연결 설정이 바뀌었어요. 맨 아래 "처음 화면으로"를 눌러 다시 들어가 주세요.'; }
     else if (n && syncState === 'err') { cls = 'err'; txt = n + '건 아직 못 올렸어요 · 인터넷 연결을 확인해 주세요 (자동으로 다시 시도해요)'; }
     else if (n) { cls = 'wait'; txt = n + '건 저장하는 중…'; }
     else if (syncState === 'err') { cls = 'err'; txt = '인터넷 연결이 안 돼요 · 연결되면 자동으로 다시 불러와요'; }
@@ -502,7 +500,7 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
     $('sCount').textContent = src.length;
     $('sTotal').textContent = shortWon(total);
     $('sTickets').textContent = tickets;
-    $('sideBadge').textContent = (state.side || '로그인') + ' ▾';
+    $('sideBadge').textContent = (state.side || '측 선택') + ' ▾';
     document.title = '축의대 장부' + (state.side ? ' · ' + state.side : '');
     if (isAdmin) { renderAdmin(); return; }
     renderList();
@@ -689,40 +687,32 @@ dialog h2{font-family:"Gowun Batang",serif;font-size:19px;margin:0 0 12px}
   };
 
   /* ---------- 로그인 / 로그아웃 ---------- */
-  var pickSide = '';
-  function paintPick(){
-    [].forEach.call(document.querySelectorAll('#sideDlg [data-side]'), function(b){
-      b.classList.toggle('on', b.dataset.side === pickSide);
-    });
-  }
-  function openLogin(){ pickSide = ''; $('pinInp').value = ''; paintPick(); $('sideDlg').showModal(); }
+  // 비밀번호 없이 바로 들어가기 (구글 시트 쪽 확인용 번호는 여기서 자동으로 넣음)
+  var KEYS = { '신랑측': '076066', '신부측': '755388', '관리자': '503265' };
+  function openLogin(){ $('sideDlg').showModal(); }
   $('sideBadge').onclick = function(){ if (state.side) $('logout').click(); else openLogin(); };
   [].forEach.call(document.querySelectorAll('#sideDlg [data-side]'), function(b){
-    b.onclick = function(){ pickSide = b.dataset.side; paintPick(); $('pinInp').focus(); };
+    b.onclick = function(){ enter(b.dataset.side, b); };
   });
-  $('pinInp').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('loginBtn').click(); });
-  $('loginBtn').onclick = function(){
-    var pin = $('pinInp').value.trim(), btn = this;
-    if (!pickSide) { alert('신랑측 · 신부측 · 관리자 중 하나를 먼저 골라주세요.'); return; }
-    if (!pin) { alert('비밀번호를 입력해 주세요.'); $('pinInp').focus(); return; }
-    btn.textContent = '확인 중…'; btn.disabled = true;
+  function enter(pickSide, btn){
+    var pin = KEYS[pickSide], old = btn.textContent;
+    btn.textContent = '들어가는 중…'; btn.disabled = true;
     var req = pickSide === ADMIN ? { op: 'all', pin: pin } : { op: 'list', side: pickSide, pin: pin };
     call(req).then(function(j){
-      if (!j.ok && j.error === 'pin') { alert(pickSide + ' 비밀번호가 틀렸어요.'); return; }
       if (!j.ok) throw new Error(j.error);
       state.pin = pin; state.side = pickSide; state.entries = []; state.nextNo = 1;
       adminData = null; syncState = 'ok';
       save(); $('sideDlg').close(); if (editingId) endEdit(); render(); pull();
     }).catch(function(){
       alert('인터넷 연결이 안 돼요. 연결을 확인하고 다시 눌러주세요.');
-    }).then(function(){ btn.textContent = '들어가기'; btn.disabled = false; });
-  };
+    }).then(function(){ btn.textContent = old; btn.disabled = false; });
+  }
   $('sideDlg').addEventListener('cancel', function(e){ e.preventDefault(); });
 
   $('refreshBtn').onclick = function(){ flush().then(pull); };
   $('logout').onclick = function(){
     if (state.queue.length) { alert('아직 저장 못 한 기록이 ' + state.queue.length + '건 있어요.\n인터넷 연결 후 맨 위 점이 초록색이 되면 다시 눌러주세요.'); return; }
-    if (!confirm('로그아웃할까요?\n(기록은 인터넷에 그대로 남아 있어서, 다시 로그인하면 보여요)')) return;
+    if (!confirm('처음 화면으로 나갈까요?\n(기록은 인터넷에 그대로 남아 있어서, 다시 들어가면 보여요)')) return;
     try { localStorage.removeItem(KEY); } catch(e){}
     location.reload();
   };
